@@ -4761,46 +4761,126 @@ class _CartPane extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
-                DropdownMenu<String>(
-                  key: ValueKey('customer-$customerId'),
-                  initialSelection:
-                      customers.any((item) => item.id == customerId)
-                      ? customerId
-                      : '',
-                  enableFilter: true,
-                  enableSearch: true,
-                  requestFocusOnTap: true,
-                  expandedInsets: EdgeInsets.zero,
-                  label: const Text('Customer'),
-                  hintText: 'Search name, phone, email, code, or GSTIN',
-                  leadingIcon: const Icon(Icons.person_search_outlined),
-                  dropdownMenuEntries: [
-                    const DropdownMenuEntry<String>(
-                      value: '',
-                      label: 'Walk-in customer',
-                    ),
-                    ...customers.map(
-                      (customer) => DropdownMenuEntry<String>(
-                        value: customer.id,
-                        label: [
-                          customer.name,
-                          if ((customer.phone ?? '').trim().isNotEmpty)
-                            customer.phone!.trim(),
-                          if ((customer.email ?? '').trim().isNotEmpty)
-                            customer.email!.trim(),
-                          if ((customer.code ?? '').trim().isNotEmpty)
-                            'Code ${customer.code!.trim()}',
-                          if ((customer.gstin ?? '').trim().isNotEmpty)
-                            'GSTIN ${customer.gstin!.trim()}',
-                          if ((customer.groupName ?? '').trim().isNotEmpty)
-                            'Group ${customer.groupName!.trim()}',
-                        ].join(' • '),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final theme = Theme.of(context);
+                    final menuWidth = constraints.maxWidth;
+                    final searchIndex = <String, String>{
+                      '': 'walk-in customer',
+                    };
+                    final entries = <DropdownMenuEntry<String>>[
+                      const DropdownMenuEntry<String>(
+                        value: '',
+                        label: 'Walk-in customer',
+                        labelWidget: Text(
+                          'Walk-in customer',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                  ],
-                  onSelected: (value) => customerChanged(
-                    value == null || value.isEmpty ? null : value,
-                  ),
+                    ];
+                    for (final customer in customers) {
+                      final phone = (customer.phone ?? '').trim();
+                      final email = (customer.email ?? '').trim();
+                      final code = (customer.code ?? '').trim();
+                      final gstin = (customer.gstin ?? '').trim();
+                      final groupName = (customer.groupName ?? '').trim();
+                      final subtitle = [
+                        if (phone.isNotEmpty) phone,
+                        if (code.isNotEmpty) 'Code $code',
+                        if (groupName.isNotEmpty) groupName,
+                        if (email.isNotEmpty) email,
+                        if (gstin.isNotEmpty) 'GSTIN $gstin',
+                      ].join(' • ');
+                      searchIndex[customer.id] = [
+                        customer.name,
+                        phone,
+                        email,
+                        code,
+                        if (code.isNotEmpty) 'code $code',
+                        gstin,
+                        if (gstin.isNotEmpty) 'gstin $gstin',
+                        groupName,
+                        if (groupName.isNotEmpty) 'group $groupName',
+                      ].join(' ').toLowerCase();
+                      entries.add(
+                        DropdownMenuEntry<String>(
+                          value: customer.id,
+                          label: phone.isNotEmpty
+                              ? '${customer.name} · $phone'
+                              : customer.name,
+                          style: const ButtonStyle(
+                            padding: WidgetStatePropertyAll(
+                              EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                            ),
+                          ),
+                          labelWidget: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                customer.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (subtitle.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    return DropdownMenu<String>(
+                      key: ValueKey('customer-$customerId'),
+                      width: menuWidth,
+                      initialSelection:
+                          customers.any((item) => item.id == customerId)
+                          ? customerId
+                          : '',
+                      enableFilter: true,
+                      enableSearch: true,
+                      requestFocusOnTap: true,
+                      menuStyle: MenuStyle(
+                        maximumSize: WidgetStatePropertyAll(
+                          Size(menuWidth, 320),
+                        ),
+                      ),
+                      filterCallback: (menuEntries, filter) {
+                        final needle = filter.trim().toLowerCase();
+                        if (needle.isEmpty) return menuEntries;
+                        return menuEntries
+                            .where(
+                              (entry) =>
+                                  (searchIndex[entry.value] ??
+                                          entry.label.toLowerCase())
+                                      .contains(needle),
+                            )
+                            .toList();
+                      },
+                      label: const Text('Customer'),
+                      hintText: 'Search name, phone, email, code, or GSTIN',
+                      leadingIcon: const Icon(Icons.person_search_outlined),
+                      dropdownMenuEntries: entries,
+                      onSelected: (value) => customerChanged(
+                        value == null || value.isEmpty ? null : value,
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
