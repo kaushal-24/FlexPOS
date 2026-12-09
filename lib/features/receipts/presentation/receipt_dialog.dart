@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 Future<void> showReceiptDialog({
   required BuildContext context,
@@ -164,7 +165,7 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
                       error: snapshot.error.toString(),
                       retry: () => setState(_load),
                     ),
-                    _ => _ReceiptPreview(
+                    _ => ReceiptPreview(
                       receipt: receipt!,
                       paperSize: _paperSize,
                     ),
@@ -269,8 +270,12 @@ class _ReceiptError extends StatelessWidget {
   );
 }
 
-class _ReceiptPreview extends StatelessWidget {
-  const _ReceiptPreview({required this.receipt, required this.paperSize});
+class ReceiptPreview extends StatelessWidget {
+  const ReceiptPreview({
+    required this.receipt,
+    required this.paperSize,
+    super.key,
+  });
 
   final ReceiptDocument receipt;
   final ReceiptPaperSize paperSize;
@@ -452,17 +457,31 @@ class _ReceiptPreview extends StatelessWidget {
               ],
               if (receipt.receiptShowQr &&
                   receipt.receiptQrPayload != null) ...[
-                const SizedBox(height: 12),
-                Icon(
-                  Icons.qr_code_2_rounded,
-                  size: paperSize == ReceiptPaperSize.mm58 ? 64 : 84,
-                ),
-                Text(
-                  receipt.receiptQrPayload!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: muted, fontSize: 10),
+                const SizedBox(height: 14),
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: QrImageView(
+                      data: receipt.receiptQrPayload!,
+                      size: paperSize == ReceiptPaperSize.mm58 ? 112 : 140,
+                      padding: EdgeInsets.zero,
+                      backgroundColor: Colors.white,
+                      eyeStyle: const QrEyeStyle(
+                        eyeShape: QrEyeShape.square,
+                        color: Colors.black,
+                      ),
+                      dataModuleStyle: const QrDataModuleStyle(
+                        dataModuleShape: QrDataModuleShape.square,
+                        color: Colors.black,
+                      ),
+                      errorCorrectionLevel: QrErrorCorrectLevel.M,
+                      semanticsLabel: 'Receipt QR code',
+                    ),
+                  ),
                 ),
               ],
               const SizedBox(height: 20),

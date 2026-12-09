@@ -1379,11 +1379,14 @@ class _RegisterStaffPerformanceSection extends StatelessWidget {
                   child: Text('No active staff found.'),
                 )
               else
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('Staff')),
+                _ScrollableReportBox(
+                  maxHeight: 360,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    primary: false,
+                    child: DataTable(
+                      columns: const [
+                        DataColumn(label: Text('Staff')),
                       DataColumn(label: Text('Orders'), numeric: true),
                       DataColumn(label: Text('Net sales'), numeric: true),
                       DataColumn(label: Text('Average order'), numeric: true),
@@ -1449,7 +1452,8 @@ class _RegisterStaffPerformanceSection extends StatelessWidget {
                             ),
                           ],
                         ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
             ],
@@ -1476,11 +1480,14 @@ class _RegisterStaffPerformanceSection extends StatelessWidget {
                   child: Text('No accessible registers found.'),
                 )
               else
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('Register')),
+                _ScrollableReportBox(
+                  maxHeight: 360,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    primary: false,
+                    child: DataTable(
+                      columns: const [
+                        DataColumn(label: Text('Register')),
                       DataColumn(label: Text('Shifts'), numeric: true),
                       DataColumn(label: Text('Balanced'), numeric: true),
                       DataColumn(label: Text('Over'), numeric: true),
@@ -1547,6 +1554,7 @@ class _RegisterStaffPerformanceSection extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
             ],
           ),
         ),
@@ -1861,7 +1869,12 @@ class _SalesAdjustmentListPanel extends StatelessWidget {
             child: Text(emptyText),
           )
         else
-          ...children,
+          _ScrollableReportBox(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: children,
+            ),
+          ),
       ],
     ),
   );
@@ -2434,46 +2447,57 @@ class _SalesTargetComparisonSection extends StatelessWidget {
                   child: Text('No accessible branches'),
                 )
               else
-                for (final branch in report.branches) ...[
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(branch.name),
-                    subtitle: Text(
-                      branch.targetAmountMinor == null
-                          ? '${branch.currentOrders} orders · target not set'
-                          : '${branch.currentOrders} orders · '
-                                '${branch.targetAchievementRate?.toStringAsFixed(1) ?? '0.0'}% of '
-                                '${formatMoney(currencyCode, branch.targetAmountMinor!)}',
-                    ),
-                    trailing: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          formatMoney(currencyCode, branch.currentSalesMinor),
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        Text(
-                          _changeLabel(branch.salesChangeRate),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: _changeColor(
-                                  context,
-                                  branch.salesChangeRate,
+                _ScrollableReportBox(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final branch in report.branches) ...[
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(branch.name),
+                          subtitle: Text(
+                            branch.targetAmountMinor == null
+                                ? '${branch.currentOrders} orders · target not set'
+                                : '${branch.currentOrders} orders · '
+                                      '${branch.targetAchievementRate?.toStringAsFixed(1) ?? '0.0'}% of '
+                                      '${formatMoney(currencyCode, branch.targetAmountMinor!)}',
+                          ),
+                          trailing: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                formatMoney(
+                                  currencyCode,
+                                  branch.currentSalesMinor,
                                 ),
+                                style: Theme.of(context).textTheme.labelLarge,
                               ),
+                              Text(
+                                _changeLabel(branch.salesChangeRate),
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: _changeColor(
+                                        context,
+                                        branch.salesChangeRate,
+                                      ),
+                                    ),
+                              ),
+                            ],
+                          ),
                         ),
+                        if (branch.targetAchievementRate != null)
+                          LinearProgressIndicator(
+                            value: (branch.targetAchievementRate! / 100)
+                                .clamp(0, 1)
+                                .toDouble(),
+                          ),
+                        if (branch != report.branches.last)
+                          const Divider(height: 24),
                       ],
-                    ),
+                    ],
                   ),
-                  if (branch.targetAchievementRate != null)
-                    LinearProgressIndicator(
-                      value: (branch.targetAchievementRate! / 100)
-                          .clamp(0, 1)
-                          .toDouble(),
-                    ),
-                  if (branch != report.branches.last) const Divider(height: 24),
-                ],
+                ),
             ],
           ),
         ),
@@ -2773,77 +2797,92 @@ class _SalesPanelState extends State<_SalesPanel> {
               child: Center(child: Text('No completed sales in this period')),
             )
           else
-            for (final point in points) ...[
-              Semantics(
-                button: true,
-                selected: point.periodStart == _selectedPeriod,
-                label:
-                    '${formatSalesPeriod(point.periodStart, _interval)}, '
-                    '${formatMoney(widget.currencyCode, point.totalMinor)}, '
-                    '${point.orders} orders',
-                child: Material(
-                  color: point.periodStart == _selectedPeriod
-                      ? Theme.of(context).colorScheme.primaryContainer
-                            .withValues(alpha: 0.32)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () => setState(() {
-                      _selectedPeriod = point.periodStart == _selectedPeriod
-                          ? null
-                          : point.periodStart;
-                    }),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: _interval == SalesInterval.weekly ? 110 : 82,
-                            child: Text(
-                              formatSalesPeriod(point.periodStart, _interval),
+            _ScrollableReportBox(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final point in points) ...[
+                    Semantics(
+                      button: true,
+                      selected: point.periodStart == _selectedPeriod,
+                      label:
+                          '${formatSalesPeriod(point.periodStart, _interval)}, '
+                          '${formatMoney(widget.currencyCode, point.totalMinor)}, '
+                          '${point.orders} orders',
+                      child: Material(
+                        color: point.periodStart == _selectedPeriod
+                            ? Theme.of(context).colorScheme.primaryContainer
+                                  .withValues(alpha: 0.32)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => setState(() {
+                            _selectedPeriod =
+                                point.periodStart == _selectedPeriod
+                                ? null
+                                : point.periodStart;
+                          }),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: _interval == SalesInterval.weekly
+                                      ? 110
+                                      : 82,
+                                  child: Text(
+                                    formatSalesPeriod(
+                                      point.periodStart,
+                                      _interval,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(999),
+                                    child: LinearProgressIndicator(
+                                      minHeight: 10,
+                                      value: maximum <= 0
+                                          ? 0
+                                          : (point.totalMinor / maximum).clamp(
+                                              0.0,
+                                              1.0,
+                                            ),
+                                      backgroundColor: Theme.of(context)
+                                          .colorScheme
+                                          .surfaceContainerHighest,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                SizedBox(
+                                  width: 105,
+                                  child: Text(
+                                    formatMoney(
+                                      widget.currencyCode,
+                                      point.totalMinor,
+                                    ),
+                                    textAlign: TextAlign.end,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.labelLarge,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(999),
-                              child: LinearProgressIndicator(
-                                minHeight: 10,
-                                value: maximum <= 0
-                                    ? 0
-                                    : (point.totalMinor / maximum).clamp(
-                                        0.0,
-                                        1.0,
-                                      ),
-                                backgroundColor: Theme.of(context)
-                                    .colorScheme
-                                    .surfaceContainerHighest,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          SizedBox(
-                            width: 105,
-                            child: Text(
-                              formatMoney(
-                                widget.currencyCode,
-                                point.totalMinor,
-                              ),
-                              textAlign: TextAlign.end,
-                              style: Theme.of(context).textTheme.labelLarge,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
+                    const SizedBox(height: 4),
+                  ],
+                ],
               ),
-              const SizedBox(height: 4),
-            ],
+            ),
         ],
       ),
     );
@@ -2877,16 +2916,24 @@ class _PaymentsPanel extends StatelessWidget {
           if (items.isEmpty)
             const Text('No settled payments in this period')
           else
-            for (final item in items)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(_paymentLabel(item.method)),
-                trailing: Text(
-                  formatMoney(currencyCode, item.totalMinor),
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
+            _ScrollableReportBox(
+              maxHeight: 260,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final item in items)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(_paymentLabel(item.method)),
+                      trailing: Text(
+                        formatMoney(currencyCode, item.totalMinor),
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                ],
               ),
+            ),
           const Divider(height: 28),
           _FactRow(
             label: 'Tax collected',
@@ -2950,25 +2997,32 @@ class _SalesBreakdownPanel extends StatelessWidget {
                 child: Text('No sales in this period'),
               )
             else
-              for (final item in items)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  title: Text(
-                    item.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    quantityDetail
-                        ? '${_formatQuantity(item.quantity)} net units'
-                        : '${item.orderCount} order${item.orderCount == 1 ? '' : 's'}',
-                  ),
-                  trailing: Text(
-                    formatMoney(currencyCode, item.totalMinor),
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
+              _ScrollableReportBox(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final item in items)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: Text(
+                          item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          quantityDetail
+                              ? '${_formatQuantity(item.quantity)} net units'
+                              : '${item.orderCount} order${item.orderCount == 1 ? '' : 's'}',
+                        ),
+                        trailing: Text(
+                          formatMoney(currencyCode, item.totalMinor),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                      ),
+                  ],
                 ),
+              ),
           ],
         ),
       ),
@@ -3145,24 +3199,31 @@ class _InventoryGroupPanel extends StatelessWidget {
               child: Text('No inventory balances available'),
             )
           else
-            for (final group in groups)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(
-                  group.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  '${_quantityLabel(group.onHandQuantity)} on hand · '
-                  '${group.skuCount} SKU${group.skuCount == 1 ? '' : 's'}',
-                ),
-                trailing: Text(
-                  formatMoney(currencyCode, group.totalValueMinor),
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
+            _ScrollableReportBox(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final group in groups)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(
+                        group.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${_quantityLabel(group.onHandQuantity)} on hand · '
+                        '${group.skuCount} SKU${group.skuCount == 1 ? '' : 's'}',
+                      ),
+                      trailing: Text(
+                        formatMoney(currencyCode, group.totalValueMinor),
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                ],
               ),
+            ),
         ],
       ),
     );
@@ -3330,25 +3391,32 @@ class _AgeingGroupPanel extends StatelessWidget {
               child: Text('No inventory layers available'),
             )
           else
-            for (final group in groups)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(
-                  group.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  '${_quantityLabel(group.quantity)} units · '
-                  '${group.oldestAgeDays == null ? 'no tracked age' : 'oldest ${group.oldestAgeDays}d'} · '
-                  '${_quantityLabel(group.olderThan90Quantity)} over 90d',
-                ),
-                trailing: Text(
-                  formatMoney(currencyCode, group.totalValueMinor),
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
+            _ScrollableReportBox(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final group in groups)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(
+                        group.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${_quantityLabel(group.quantity)} units · '
+                        '${group.oldestAgeDays == null ? 'no tracked age' : 'oldest ${group.oldestAgeDays}d'} · '
+                        '${_quantityLabel(group.olderThan90Quantity)} over 90d',
+                      ),
+                      trailing: Text(
+                        formatMoney(currencyCode, group.totalValueMinor),
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                ],
               ),
+            ),
         ],
       ),
     );
@@ -3450,23 +3518,30 @@ class _DeadStockSection extends StatelessWidget {
                   child: Text('No dead stock at the 90-day threshold.'),
                 )
               else
-                for (final item in report.items.take(15))
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: Text(
-                      '${item.productName} · ${item.variantName}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      '${item.sku} · ${item.warehouseName} · ${_quantityLabel(item.quantityOnHand)} on hand · ${item.neverSold ? 'never sold' : '${item.daysSinceLastSale} days inactive'}',
-                    ),
-                    trailing: Text(
-                      formatMoney(currencyCode, item.stockValueMinor),
-                      style: Theme.of(context).textTheme.labelLarge,
-                    ),
+                _ScrollableReportBox(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final item in report.items.take(15))
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: Text(
+                            '${item.productName} · ${item.variantName}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            '${item.sku} · ${item.warehouseName} · ${_quantityLabel(item.quantityOnHand)} on hand · ${item.neverSold ? 'never sold' : '${item.daysSinceLastSale} days inactive'}',
+                          ),
+                          trailing: Text(
+                            formatMoney(currencyCode, item.stockValueMinor),
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                        ),
+                    ],
                   ),
+                ),
             ],
           ),
         ),
@@ -3543,19 +3618,26 @@ class _DeadStockGroupPanel extends StatelessWidget {
             child: Text('No dead stock at the selected threshold.'),
           )
         else
-          for (final group in groups)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: Text(group.name),
-              subtitle: Text(
-                '${group.skuCount} SKUs · ${group.neverSoldSkuCount} never sold · ${_quantityLabel(group.quantity)} units',
-              ),
-              trailing: Text(
-                formatMoney(currencyCode, group.totalValueMinor),
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
+          _ScrollableReportBox(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final group in groups)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(group.name),
+                    subtitle: Text(
+                      '${group.skuCount} SKUs · ${group.neverSoldSkuCount} never sold · ${_quantityLabel(group.quantity)} units',
+                    ),
+                    trailing: Text(
+                      formatMoney(currencyCode, group.totalValueMinor),
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                  ),
+              ],
             ),
+          ),
       ],
     ),
   );
@@ -3644,33 +3726,41 @@ class _AbcInventorySection extends StatelessWidget {
                   child: Text('No positive net product sales in this period.'),
                 )
               else
-                for (final product in report.products)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    leading: CircleAvatar(
-                      radius: 18,
-                      backgroundColor: _abcClassColor(
-                        context,
-                        product.abcClass,
-                      ),
-                      child: Text(
-                        product.abcClass,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
+                _ScrollableReportBox(
+                  maxHeight: 360,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final product in report.products)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          leading: CircleAvatar(
+                            radius: 18,
+                            backgroundColor: _abcClassColor(
+                              context,
+                              product.abcClass,
+                            ),
+                            child: Text(
+                              product.abcClass,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          title: Text(product.productName),
+                          subtitle: Text(
+                            '${product.categoryName} · ${_percentageLabel(product.contributionRate)} share · ${_percentageLabel(product.cumulativeContributionRate)} cumulative · ${_quantityLabel(product.inventoryQuantity)} in stock',
+                          ),
+                          trailing: Text(
+                            formatMoney(currencyCode, product.netSalesMinor),
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
                         ),
-                      ),
-                    ),
-                    title: Text(product.productName),
-                    subtitle: Text(
-                      '${product.categoryName} · ${_percentageLabel(product.contributionRate)} share · ${_percentageLabel(product.cumulativeContributionRate)} cumulative · ${_quantityLabel(product.inventoryQuantity)} in stock',
-                    ),
-                    trailing: Text(
-                      formatMoney(currencyCode, product.netSalesMinor),
-                      style: Theme.of(context).textTheme.labelLarge,
-                    ),
+                    ],
                   ),
+                ),
             ],
           ),
         ),
@@ -3840,24 +3930,31 @@ class _TurnoverGroupPanel extends StatelessWidget {
               child: Text('No inventory activity in this period'),
             )
           else
-            for (final group in groups.take(12))
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(
-                  group.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  '${_quantityLabel(group.netUnitsSold)} net units · '
-                  '${formatMoney(currencyCode, group.averageInventoryValueMinor)} average',
-                ),
-                trailing: Text(
-                  _turnoverLabel(group.turnoverRatio),
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
+            _ScrollableReportBox(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final group in groups.take(12))
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(
+                        group.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${_quantityLabel(group.netUnitsSold)} net units · '
+                        '${formatMoney(currencyCode, group.averageInventoryValueMinor)} average',
+                      ),
+                      trailing: Text(
+                        _turnoverLabel(group.turnoverRatio),
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                ],
               ),
+            ),
         ],
       ),
     );
@@ -4000,10 +4097,22 @@ class _StockAlertSection extends StatelessWidget {
                   ),
                 )
               else
-                for (final (index, item) in report.items.indexed) ...[
-                  if (index > 0) const Divider(height: 24),
-                  _StockAlertItemRow(item: item, currencyCode: currencyCode),
-                ],
+                _ScrollableReportBox(
+                  maxHeight: 360,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (index, item) in report.items.indexed) ...[
+                        if (index > 0) const Divider(height: 24),
+                        _StockAlertItemRow(
+                          item: item,
+                          currencyCode: currencyCode,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
@@ -4042,39 +4151,47 @@ class _StockAlertSection extends StatelessWidget {
               if (notifications.isEmpty)
                 const Text('No active stock notifications.')
               else
-                for (final notification in notifications)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      notification.status == 'acknowledged'
-                          ? Icons.done_all_rounded
-                          : Icons.warning_amber_rounded,
-                      color: _stockSeverityColor(
-                        context,
-                        notification.severity,
-                      ),
-                    ),
-                    title: Text(
-                      '${notification.productName} · ${notification.sku}',
-                    ),
-                    subtitle: Text(
-                      '${notification.warehouseName} · '
-                      '${_stockSeverityLabel(notification.severity)} · '
-                      '${_quantityLabel(notification.availableQuantity)} available '
-                      '(target ${_quantityLabel(notification.targetStock)})',
-                    ),
-                    trailing: notification.status == 'open' && canManage
-                        ? TextButton(
-                            onPressed: () =>
-                                onAcknowledgeNotification(notification.id),
-                            child: const Text('Acknowledge'),
-                          )
-                        : Text(
+                _ScrollableReportBox(
+                  maxHeight: 320,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final notification in notifications)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
                             notification.status == 'acknowledged'
-                                ? 'Acknowledged'
-                                : 'Resolved',
+                                ? Icons.done_all_rounded
+                                : Icons.warning_amber_rounded,
+                            color: _stockSeverityColor(
+                              context,
+                              notification.severity,
+                            ),
                           ),
+                          title: Text(
+                            '${notification.productName} · ${notification.sku}',
+                          ),
+                          subtitle: Text(
+                            '${notification.warehouseName} · '
+                            '${_stockSeverityLabel(notification.severity)} · '
+                            '${_quantityLabel(notification.availableQuantity)} available '
+                            '(target ${_quantityLabel(notification.targetStock)})',
+                          ),
+                          trailing: notification.status == 'open' && canManage
+                              ? TextButton(
+                                  onPressed: () =>
+                                      onAcknowledgeNotification(notification.id),
+                                  child: const Text('Acknowledge'),
+                                )
+                              : Text(
+                                  notification.status == 'acknowledged'
+                                      ? 'Acknowledged'
+                                      : 'Resolved',
+                                ),
+                        ),
+                    ],
                   ),
+                ),
             ],
           ),
         ),
@@ -4219,24 +4336,34 @@ class _StockAlertGroupPanel extends StatelessWidget {
               child: Text('No stock alerts available'),
             )
           else
-            for (final group in groups)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(
-                  group.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  '${group.alertCount} alert${group.alertCount == 1 ? '' : 's'} · '
-                  '${_quantityLabel(group.suggestedOrderQuantity)} minimum order',
-                ),
-                trailing: Text(
-                  formatMoney(currencyCode, group.estimatedReorderCostMinor),
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
+            _ScrollableReportBox(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final group in groups)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(
+                        group.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${group.alertCount} alert${group.alertCount == 1 ? '' : 's'} · '
+                        '${_quantityLabel(group.suggestedOrderQuantity)} minimum order',
+                      ),
+                      trailing: Text(
+                        formatMoney(
+                          currencyCode,
+                          group.estimatedReorderCostMinor,
+                        ),
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                ],
               ),
+            ),
         ],
       ),
     );
@@ -4439,30 +4566,37 @@ class _CustomerRetentionPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          for (final point in points)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: Text(DateFormat.yMMM().format(point.month)),
-              subtitle: Text(
-                '${point.activeCustomers} active · ${point.newCustomers} new · '
-                '${point.returningCustomers} returning',
-              ),
-              trailing: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    _percentageLabel(point.retentionRate),
-                    style: Theme.of(context).textTheme.labelLarge,
+          _ScrollableReportBox(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final point in points)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(DateFormat.yMMM().format(point.month)),
+                    subtitle: Text(
+                      '${point.activeCustomers} active · ${point.newCustomers} new · '
+                      '${point.returningCustomers} returning',
+                    ),
+                    trailing: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          _percentageLabel(point.retentionRate),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        Text(
+                          formatMoney(currencyCode, point.netRevenueMinor),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
                   ),
-                  Text(
-                    formatMoney(currencyCode, point.netRevenueMinor),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
+              ],
             ),
+          ),
         ],
       ),
     );
@@ -4508,25 +4642,35 @@ class _CustomerLifetimePanel extends StatelessWidget {
               ),
             )
           else
-            for (final customer in customers.take(20))
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(
-                  customer.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  '${_customerStatusLabel(customer.periodStatus)} · '
-                  '${customer.lifetimeOrderCount} lifetime orders · '
-                  '${customer.daysSinceLastPurchase}d since purchase',
-                ),
-                trailing: Text(
-                  formatMoney(currencyCode, customer.netLifetimeValueMinor),
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
+            _ScrollableReportBox(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final customer in customers.take(20))
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(
+                        customer.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${_customerStatusLabel(customer.periodStatus)} · '
+                        '${customer.lifetimeOrderCount} lifetime orders · '
+                        '${customer.daysSinceLastPurchase}d since purchase',
+                      ),
+                      trailing: Text(
+                        formatMoney(
+                          currencyCode,
+                          customer.netLifetimeValueMinor,
+                        ),
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                ],
               ),
+            ),
         ],
       ),
     );
@@ -4671,19 +4815,26 @@ class _CreditAgeingBucketPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          for (final bucket in buckets)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: Text(bucket.label),
-              subtitle: Text(
-                '${bucket.customerCount} customers · ${bucket.itemCount} items',
-              ),
-              trailing: Text(
-                formatMoney(currencyCode, bucket.amountMinor),
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
+          _ScrollableReportBox(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final bucket in buckets)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(bucket.label),
+                    subtitle: Text(
+                      '${bucket.customerCount} customers · ${bucket.itemCount} items',
+                    ),
+                    trailing: Text(
+                      formatMoney(currencyCode, bucket.amountMinor),
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                  ),
+              ],
             ),
+          ),
         ],
       ),
     );
@@ -4727,24 +4878,34 @@ class _CustomerCreditExposurePanel extends StatelessWidget {
               child: Text('No outstanding customer-credit balances.'),
             )
           else
-            for (final customer in customers.take(20))
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(
-                  customer.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  '${customer.openInvoiceCount} invoices · oldest ${customer.oldestAgeDays}d · '
-                  '${_percentageLabel(customer.creditLimitUtilization)} of limit',
-                ),
-                trailing: Text(
-                  formatMoney(currencyCode, customer.outstandingAmountMinor),
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
+            _ScrollableReportBox(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final customer in customers.take(20))
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(
+                        customer.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${customer.openInvoiceCount} invoices · oldest ${customer.oldestAgeDays}d · '
+                        '${_percentageLabel(customer.creditLimitUtilization)} of limit',
+                      ),
+                      trailing: Text(
+                        formatMoney(
+                          currencyCode,
+                          customer.outstandingAmountMinor,
+                        ),
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                ],
               ),
+            ),
         ],
       ),
     );
@@ -4784,6 +4945,43 @@ String _daysOnHandLabel(double? value) =>
 String _quantityLabel(double value) => value == value.roundToDouble()
     ? value.toInt().toString()
     : value.toStringAsFixed(2);
+
+class _ScrollableReportBox extends StatefulWidget {
+  const _ScrollableReportBox({required this.child, this.maxHeight = 340});
+
+  final Widget child;
+  final double maxHeight;
+
+  @override
+  State<_ScrollableReportBox> createState() => _ScrollableReportBoxState();
+}
+
+class _ScrollableReportBoxState extends State<_ScrollableReportBox> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: widget.maxHeight),
+      child: Scrollbar(
+        controller: _controller,
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          controller: _controller,
+          primary: false,
+          padding: const EdgeInsets.only(right: 12),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
 
 class _FactRow extends StatelessWidget {
   const _FactRow({required this.label, required this.value});

@@ -1,6 +1,9 @@
 import 'package:flexpos/features/receipts/application/receipt_pdf.dart';
 import 'package:flexpos/features/receipts/domain/receipt_models.dart';
+import 'package:flexpos/features/receipts/presentation/receipt_dialog.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 void main() {
   final receipt = ReceiptDocument.fromRows(
@@ -95,5 +98,50 @@ void main() {
     );
     expect(bytes.length, greaterThan(1000));
     expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+  });
+
+  testWidgets('receipt preview renders scannable QR without raw URL text', (
+    tester,
+  ) async {
+    const qrPayload =
+        'upi://pay?pa=kaushal.pithva@ptaxis&pn=FlexPOS%20Showcase%20Retail';
+    final qrReceipt = ReceiptDocument(
+      saleId: receipt.saleId,
+      invoiceNumber: receipt.invoiceNumber,
+      completedAt: receipt.completedAt,
+      currencyCode: receipt.currencyCode,
+      status: receipt.status,
+      paymentStatus: receipt.paymentStatus,
+      businessName: receipt.businessName,
+      branchName: receipt.branchName,
+      subtotalMinor: receipt.subtotalMinor,
+      discountMinor: receipt.discountMinor,
+      taxMinor: receipt.taxMinor,
+      serviceChargeMinor: receipt.serviceChargeMinor,
+      roundingMinor: receipt.roundingMinor,
+      grandTotalMinor: receipt.grandTotalMinor,
+      paidTotalMinor: receipt.paidTotalMinor,
+      dueTotalMinor: receipt.dueTotalMinor,
+      items: receipt.items,
+      payments: receipt.payments,
+      receiptQrPayload: qrPayload,
+      receiptShowQr: true,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: Scaffold(
+          body: ReceiptPreview(
+            receipt: qrReceipt,
+            paperSize: ReceiptPaperSize.mm80,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.byIcon(Icons.qr_code_2_rounded), findsNothing);
+    expect(find.text(qrPayload), findsNothing);
   });
 }
