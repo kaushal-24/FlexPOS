@@ -12,3 +12,13 @@ final sharedPreferencesProvider = Provider<SharedPreferences>(
 );
 
 final appLoggerProvider = Provider<AppLogger>((ref) => AppLogger());
+
+class PasswordRecoveryFlag {
+  PasswordRecoveryFlag({this.pending = false});
+
+  bool pending;
+}
+
+final passwordRecoveryFlagProvider = Provider<PasswordRecoveryFlag>(
+  (ref) => PasswordRecoveryFlag(),
+);

@@ -177,4 +177,4 @@ FlexPOS2!K7vR4mQ9xT6nL3pZ8
 <!-- Q8!vN4#tR2@kM7$zP5xL -->
 
 flutter run -d chrome --web-port 0 --dart-define-from-file=config/dev.json
-flutter run --dart-define-from-file=config/dev.json
+flutter run --dart-define-from-file=config/dev.json`

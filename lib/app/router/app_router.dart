@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flexpos/core/providers/core_providers.dart';
 import 'package:flexpos/features/auth/data/auth_repository.dart';
 import 'package:flexpos/features/auth/presentation/forgot_password_page.dart';
 import 'package:flexpos/features/auth/presentation/login_page.dart';
@@ -38,10 +39,15 @@ import 'package:flexpos/shared/layout/responsive_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final authRepository = ref.watch(authRepositoryProvider);
-  final refresh = _AuthRefreshNotifier(authRepository.authStateChanges);
+  final recoveryFlag = ref.watch(passwordRecoveryFlagProvider);
+  final refresh = _AuthRefreshNotifier(
+    authRepository.authStateChanges,
+    recoveryFlag,
+  );
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
@@ -57,6 +63,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }.contains(state.matchedLocation);
       final isPasswordRecoveryRoute =
           state.matchedLocation == '/update-password';
+
+      if (recoveryFlag.pending) {
+        if (!isPasswordRecoveryRoute) {
+          return '/update-password';
+        }
+        recoveryFlag.pending = false;
+        return null;
+      }
 
       if (!isAuthenticated && !isAuthRoute && !isPasswordRecoveryRoute) {
         return '/login';
@@ -169,11 +183,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 });
 
 class _AuthRefreshNotifier extends ChangeNotifier {
-  _AuthRefreshNotifier(Stream<Object?> stream) {
-    _subscription = stream.asBroadcastStream().listen((_) => notifyListeners());
+  _AuthRefreshNotifier(
+    Stream<AuthState> stream,
+    PasswordRecoveryFlag recoveryFlag,
+  ) {
+    _subscription = stream.asBroadcastStream().listen((data) {
+      if (data.event == AuthChangeEvent.passwordRecovery) {
+        recoveryFlag.pending = true;
+      } else if (data.event == AuthChangeEvent.signedOut ||
+          data.event == AuthChangeEvent.userUpdated) {
+        recoveryFlag.pending = false;
+      }
+      notifyListeners();
+    });
   }
 
-  late final StreamSubscription<Object?> _subscription;
+  late final StreamSubscription<AuthState> _subscription;
 
   @override
   void dispose() {
